@@ -455,42 +455,56 @@ index 774fbda..d66c5bb 100644
      async def track_get_mixer_state() -> dict:
          """Get mixer state for all tracks (volumes, pans, mutes, solos, sends)."""
 diff --git a/reaper_scripts/reaper_mcp_server.lua b/reaper_scripts/reaper_mcp_server.lua
-index b5f2e3f..031cda2 100644
+index b5f2e3f..f3b8c9b 100644
 --- a/reaper_scripts/reaper_mcp_server.lua
 +++ b/reaper_scripts/reaper_mcp_server.lua
-@@ -996,6 +996,7 @@ function track.track_create(p)
+@@ -851,6 +851,13 @@ end
+ 
+ -- Same as get_track, but refuses the master track. For handlers that only
+ -- make sense on a numbered track.
++-- added (groovaloo): force REAPER to redraw after MIDI/item writes, or notes
++-- away from position 0 can stay silent/invisible (see NOTES.md). Guarded so
++-- the handlers still run where the call does not exist (test doubles).
++local function force_redraw()
++  if reaper.TrackList_AdjustWindows then reaper.TrackList_AdjustWindows(false) end
++end
++
+ local function get_numbered_track(params, key)
+   local idx = params[key or "track_index"]
+   if idx ~= nil and math.floor(idx) == MASTER_TRACK_INDEX then
+@@ -996,6 +1003,7 @@ function track.track_create(p)
      reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", p.name, true)
    end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: track_create " .. (p.name or ""), -1)
    return build_track_info(tr, idx)
  end
-@@ -1064,6 +1065,7 @@ function track.track_delete_batch(p)
+@@ -1064,6 +1072,7 @@ function track.track_delete_batch(p)
      table.insert(deleted_tracks, 1, {track_index = ti, name = name or ""})
    end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: track_delete_batch", -1)
  
    return {
-@@ -1081,6 +1083,7 @@ function track.track_rename(p)
+@@ -1081,6 +1090,7 @@ function track.track_rename(p)
    if not p.name then return nil, "Missing parameter: name" end
    reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", p.name, true)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_track_info(tr, idx)
  end
  
-@@ -1127,6 +1130,7 @@ function track.track_set_color(p)
+@@ -1127,6 +1137,7 @@ function track.track_set_color(p)
    if not tr then return nil, err end
    reaper.SetMediaTrackInfo_Value(tr, "I_CUSTOMCOLOR", native_color(p.r, p.g, p.b))
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_track_info(tr, idx)
  end
  
-@@ -1151,6 +1155,20 @@ function track.track_set_input(p)
+@@ -1151,6 +1162,20 @@ function track.track_set_input(p)
    return build_track_info(tr, idx)
  end
  
@@ -511,7 +525,7 @@ index b5f2e3f..031cda2 100644
  function track.track_get_mixer_state(p)
    local n = reaper.CountTracks(0)
    local tracks = {}
-@@ -1892,6 +1910,34 @@ function fx.fx_set_preset(p)
+@@ -1892,6 +1917,34 @@ function fx.fx_set_preset(p)
    return result
  end
  
@@ -546,329 +560,329 @@ index b5f2e3f..031cda2 100644
  function fx.fx_navigate_preset(p)
    local tr, idx, err = get_track(p)
    if not tr then return nil, err end
-@@ -2121,6 +2167,7 @@ function item.item_select(p)
+@@ -2121,6 +2174,7 @@ function item.item_select(p)
    if sel == nil then sel = true end
    reaper.SetMediaItemSelected(it, sel)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, math.floor(p.item_index))
  end
  
-@@ -2132,6 +2179,7 @@ function item.item_split(p)
+@@ -2132,6 +2186,7 @@ function item.item_split(p)
    local new_item = reaper.SplitMediaItem(it, p.position)
    if not new_item then return nil, "Split failed - position may be outside item bounds" end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    -- SplitMediaItem appends the new item at the end of REAPER's global item
    -- list, not at item_index+1 — resolve its real index by pointer lookup
    -- (same technique used by item_split_at_transients/item_split_at_positions).
-@@ -2154,6 +2202,7 @@ function item.item_delete(p)
+@@ -2154,6 +2209,7 @@ function item.item_delete(p)
    local tr_idx = math.floor(reaper.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER") - 1)
    reaper.DeleteTrackMediaItem(tr, it)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {
      deleted_index = math.floor(p.item_index), remaining_items = reaper.CountMediaItems(0),
      deleted = {position = pos, length = len, track_index = tr_idx, track_name = tr_name or ""}
-@@ -2166,6 +2215,7 @@ function item.item_move(p)
+@@ -2166,6 +2222,7 @@ function item.item_move(p)
    if p.new_position == nil then return nil, "Missing parameter: new_position" end
    reaper.SetMediaItemInfo_Value(it, "D_POSITION", p.new_position)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, math.floor(p.item_index))
  end
  
-@@ -2175,6 +2225,7 @@ function item.item_set_length(p)
+@@ -2175,6 +2232,7 @@ function item.item_set_length(p)
    if not p.length or p.length <= 0 then return nil, "Length must be > 0" end
    reaper.SetMediaItemInfo_Value(it, "D_LENGTH", p.length)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, math.floor(p.item_index))
  end
  
-@@ -2184,6 +2235,7 @@ function item.item_set_volume(p)
+@@ -2184,6 +2242,7 @@ function item.item_set_volume(p)
    if p.volume_db == nil then return nil, "Missing parameter: volume_db" end
    reaper.SetMediaItemInfo_Value(it, "D_VOL", vol_from_db(p.volume_db))
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, math.floor(p.item_index))
  end
  
-@@ -2192,6 +2244,7 @@ function item.item_set_mute(p)
+@@ -2192,6 +2251,7 @@ function item.item_set_mute(p)
    if not it then return nil, "Item not found" end
    reaper.SetMediaItemInfo_Value(it, "B_MUTE", p.mute and 1 or 0)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, math.floor(p.item_index))
  end
  
-@@ -2201,6 +2254,7 @@ function item.item_set_fade(p)
+@@ -2201,6 +2261,7 @@ function item.item_set_fade(p)
    if p.fade_in and p.fade_in >= 0 then reaper.SetMediaItemInfo_Value(it, "D_FADEINLEN", p.fade_in) end
    if p.fade_out and p.fade_out >= 0 then reaper.SetMediaItemInfo_Value(it, "D_FADEOUTLEN", p.fade_out) end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, math.floor(p.item_index))
  end
  
-@@ -2214,6 +2268,7 @@ function item.item_insert_media(p)
+@@ -2214,6 +2275,7 @@ function item.item_insert_media(p)
    reaper.SetOnlyTrackSelected(tr)
    reaper.InsertMedia(p.path, 0)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    local n = reaper.CountTrackMediaItems(tr)
    if n > 0 then
      local it = reaper.GetTrackMediaItem(tr, n - 1)
-@@ -2236,6 +2291,7 @@ function item.item_create_midi(p)
+@@ -2236,6 +2298,7 @@ function item.item_create_midi(p)
      return nil, "Failed to create MIDI item"
    end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    -- Find the item index
    local total = reaper.CountMediaItems(0)
    local item_idx = total - 1
-@@ -2253,6 +2309,7 @@ function item.item_move_to_track(p)
+@@ -2253,6 +2316,7 @@ function item.item_move_to_track(p)
    if not dest then return nil, "Destination track not found" end
    reaper.MoveMediaItemToTrack(it, dest)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, math.floor(p.item_index))
  end
  
-@@ -2315,6 +2372,7 @@ function item.items_apply(p)
+@@ -2315,6 +2379,7 @@ function item.items_apply(p)
    for i, e in ipairs(deletes) do apply_one(#non_deletes + i - 1, e) end
  
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("items_apply", -1)
    return {success = true, applied = applied, errors = errors}
  end
-@@ -2346,6 +2404,7 @@ function item.item_split_at_transients(p)
+@@ -2346,6 +2411,7 @@ function item.item_split_at_transients(p)
    local count_after = reaper.CountMediaItems(0)
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: item_split_at_transients", -1)
  
    -- Build a global-index lookup (one O(N) pass) so per-chop lookup is O(1).
-@@ -2420,6 +2479,7 @@ function item.item_split_at_positions(p)
+@@ -2420,6 +2486,7 @@ function item.item_split_at_positions(p)
  
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: item_split_at_positions", -1)
  
    -- Re-collect resulting items in playback order.
-@@ -2476,6 +2536,7 @@ function item.take_set_pitch(p)
+@@ -2476,6 +2543,7 @@ function item.take_set_pitch(p)
    reaper.Undo_BeginBlock()
    reaper.SetMediaItemTakeInfo_Value(take, "D_PITCH", p.semitones)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: take_set_pitch", -1)
  
    return {
-@@ -2503,6 +2564,7 @@ function item.take_set_playrate(p)
+@@ -2503,6 +2571,7 @@ function item.take_set_playrate(p)
      reaper.SetMediaItemTakeInfo_Value(take, "B_PPITCH", p.preserve_pitch and 1 or 0)
    end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: take_set_playrate", -1)
  
    return {
-@@ -2528,6 +2590,7 @@ function item.take_set_reversed(p)
+@@ -2528,6 +2597,7 @@ function item.take_set_reversed(p)
    reaper.Main_OnCommand(41051, 0)  -- Item: Reverse items as new take
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: take_set_reversed", -1)
  
    return {item_index = idx, reversed = true}
-@@ -2606,6 +2669,7 @@ function item.item_duplicate(p)
+@@ -2606,6 +2676,7 @@ function item.item_duplicate(p)
  
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: item_duplicate x" .. count, -1)
  
    return {
-@@ -2734,6 +2798,7 @@ function item.chops_create_virtual_slice(p)
+@@ -2734,6 +2805,7 @@ function item.chops_create_virtual_slice(p)
    end
  
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: chops_create_virtual_slice", -1)
  
    -- Resolve the real index after the insert, same reasoning as
-@@ -2802,6 +2867,7 @@ function item.item_clone_to_position(p)
+@@ -2802,6 +2874,7 @@ function item.item_clone_to_position(p)
  
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("MCP: item_clone_to_position", -1)
  
    if not new_item then return nil, "Failed to clone item" end
-@@ -2975,6 +3041,7 @@ function marker.markers_apply(p)
+@@ -2975,6 +3048,7 @@ function marker.markers_apply(p)
    for i, e in ipairs(deletes) do apply_one(#non_deletes + i - 1, e) end
  
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("markers_apply", -1)
    return {success = true, applied = applied, errors = errors}
  end
-@@ -3253,6 +3320,9 @@ function midi.midi_insert_notes_batch(p)
+@@ -3253,6 +3327,9 @@ function midi.midi_insert_notes_batch(p)
      end
    end
    reaper.MIDI_Sort(take)
 +  reaper.UpdateItemInProject(it)
 +  reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): this was the real place where notes stayed silent/invisible
++  force_redraw()
    local _, notes, ccs, sysex = reaper.MIDI_CountEvts(take)
    reaper.Undo_EndBlock("MCP: midi_insert_notes_batch (" .. count .. " notes)", -1)
    return {inserted_count = count, total_notes = notes, total_ccs = ccs}
-@@ -3520,6 +3590,7 @@ function midi.midi_set_item_extents(p)
+@@ -3520,6 +3597,7 @@ function midi.midi_set_item_extents(p)
    if not p.start_qn or not p.end_qn then return nil, "Missing parameter: start_qn/end_qn" end
    reaper.MIDI_SetItemExtents(it, p.start_qn, p.end_qn)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return build_item_info(it, idx)
  end
  
-@@ -3576,6 +3647,7 @@ function compose.wipe_all_midi(p)
+@@ -3576,6 +3654,7 @@ function compose.wipe_all_midi(p)
    end
  
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("wipe_all_midi", -1)
    return {success = true, items_deleted = total_deleted, tracks_wiped = tracks_wiped}
  end
-@@ -3794,6 +3866,7 @@ function compose.compose_arrangement(p)
+@@ -3794,6 +3873,7 @@ function compose.compose_arrangement(p)
  
      -- Update arrange view after each track so user sees real-time progress
      reaper.UpdateArrange()
-+    reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++    force_redraw()
    end
  
    reaper.Undo_EndBlock("compose_arrangement", -1)
-@@ -3811,6 +3884,7 @@ function compose.compose_ensure_tracks(p)
+@@ -3811,6 +3891,7 @@ function compose.compose_ensure_tracks(p)
      reaper.InsertTrackAtIndex(i, true)
    end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {success = true, tracks_ensured = max_ti + 1, tracks_existing = existing}
  end
  
-@@ -3943,6 +4017,7 @@ function compose.compose_single_track(p)
+@@ -3943,6 +4024,7 @@ function compose.compose_single_track(p)
  
    reaper.Undo_EndBlock("compose track " .. ti, -1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
  
    return {
      success = true,
-@@ -4121,6 +4196,7 @@ function compose.edit_section(p)
+@@ -4121,6 +4203,7 @@ function compose.edit_section(p)
    end
  
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("edit_section", -1)
  
    local t_total = os.clock() - t0
-@@ -4186,6 +4262,7 @@ function compose.configure_tracks(p)
+@@ -4186,6 +4269,7 @@ function compose.configure_tracks(p)
    end
  
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("configure_tracks", -1)
    return {success = true, tracks_configured = #results, tracks = results}
  end
-@@ -4269,6 +4346,7 @@ function compose.add_markers_batch(p)
+@@ -4269,6 +4353,7 @@ function compose.add_markers_batch(p)
    end
  
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("add_markers_batch", -1)
    return {success = true, items_added = #results, items = results}
  end
-@@ -4437,6 +4515,7 @@ function compose.setup_fx_chain(p)
+@@ -4437,6 +4522,7 @@ function compose.setup_fx_chain(p)
  
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("setup_fx_chain", -1)
    -- reaper.ShowConsoleMsg(string.format("  DONE: %d tracks processed\n", #summary))
    return {success = true, tracks_processed = #summary, summary = summary}
-@@ -4554,6 +4633,7 @@ function compose.setup_effect_bus(p)
+@@ -4554,6 +4640,7 @@ function compose.setup_effect_bus(p)
  
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("setup_effect_bus", -1)
  
    return {
-@@ -4679,6 +4759,7 @@ function compose.setup_master_chain(p)
+@@ -4679,6 +4766,7 @@ function compose.setup_master_chain(p)
    -- Cleanup ALWAYS runs — even if pcall caught an error
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("setup_master_chain", -1)
  
    if not ok then
-@@ -4884,6 +4965,7 @@ function compose.setup_sidechain(p)
+@@ -4884,6 +4972,7 @@ function compose.setup_sidechain(p)
  
    reaper.PreventUIRefresh(-1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    reaper.Undo_EndBlock("setup_sidechain", -1)
  
    local warnings = {}
-@@ -5142,6 +5224,7 @@ function envelope.envelope_add_points(p)
+@@ -5142,6 +5231,7 @@ function envelope.envelope_add_points(p)
    end
    reaper.Envelope_SortPoints(env)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {success = true, points_added = added}
  end
  
-@@ -5153,6 +5236,7 @@ function envelope.envelope_clear_range(p)
+@@ -5153,6 +5243,7 @@ function envelope.envelope_clear_range(p)
    if t1 < 0 or t1 <= t0 then return nil, "end_time must be > start_time" end
    reaper.DeleteEnvelopePointRange(env, t0, t1)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {success = true, cleared_range = {start = t0, ["end"] = t1}}
  end
  
-@@ -5290,6 +5374,7 @@ function item.item_take_set_active(p)
+@@ -5290,6 +5381,7 @@ function item.item_take_set_active(p)
    if not tk then return nil, "Take not found" end
    reaper.SetActiveTake(tk)
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {success = true, item_index = math.floor(p.item_index), active_take = ti}
  end
  
-@@ -5300,6 +5385,7 @@ function item.item_take_add(p)
+@@ -5300,6 +5392,7 @@ function item.item_take_add(p)
    if not tk then return nil, "Failed to add take" end
    local new_idx = reaper.CountTakes(it) - 1
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {success = true, item_index = math.floor(p.item_index), new_take_index = new_idx}
  end
  
-@@ -5311,6 +5397,7 @@ function item.item_take_delete_active(p)
+@@ -5311,6 +5404,7 @@ function item.item_take_delete_active(p)
    reaper.SetMediaItemSelected(it, true)
    reaper.Main_OnCommand(40129, 0)  -- Item: Delete active take from items
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {success = true, item_index = math.floor(p.item_index)}
  end
  
-@@ -5432,6 +5519,7 @@ function track.track_set_state_chunk(p)
+@@ -5432,6 +5526,7 @@ function track.track_set_state_chunk(p)
    local ok = reaper.SetTrackStateChunk(tr, reguid_track_chunk(p.chunk), false)
    if not ok then return nil, "SetTrackStateChunk failed" end
    reaper.UpdateArrange()
-+  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++  force_redraw()
    return {success = true, track_index = idx}
  end
  
-@@ -5748,6 +5836,7 @@ local UNDO_POINT_COMMANDS = {
+@@ -5748,6 +5843,7 @@ local UNDO_POINT_COMMANDS = {
    fx_move = true,
    fx_navigate_preset = true,
    fx_rename = true,
@@ -876,7 +890,7 @@ index b5f2e3f..031cda2 100644
    fx_set_param = true,
    fx_set_param_by_name = true,
    fx_set_preset = true,
-@@ -5785,6 +5874,7 @@ local UNDO_POINT_COMMANDS = {
+@@ -5785,6 +5881,7 @@ local UNDO_POINT_COMMANDS = {
    track_rename = true,
    track_set_color = true,
    track_set_folder = true,
@@ -884,11 +898,11 @@ index b5f2e3f..031cda2 100644
    track_set_input = true,
    track_set_mute = true,
    track_set_pan = true,
-@@ -6002,6 +6092,7 @@ local function process_command()
+@@ -6002,6 +6099,7 @@ local function process_command()
        "ReaperMCP: '%s' left %d UI refresh hold(s) and %d undo block(s) open; closed them.\n",
        tostring(cmd.command), unwound.ui, unwound.undo))
      reaper.UpdateArrange()
-+    reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
++    force_redraw()
    end
  
    -- A command inside an undo group keeps the group alive, and its undo
