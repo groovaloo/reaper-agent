@@ -15,7 +15,7 @@ agent.py (OpenAI Agents SDK) ──MCP stdio──> reaper-mcp (Python) ──> 
 
 ## What I added
 
-My changes to the server are kept as one patch, [`extensions/reaper-mcp-v0.8.2-extensions.patch`](extensions/reaper-mcp-v0.8.2-extensions.patch) (about 490 lines), written between September and November 2026 while producing real songs with the agent:
+My changes to the server are kept as one patch, [`extensions/reaper-mcp-v0.8.2-extensions.patch`](extensions/reaper-mcp-v0.8.2-extensions.patch) (about 500 lines), written between September and November 2026 while producing real songs with the agent:
 
 - **`fx_set_named_config`:** exposes `TrackFX_SetNamedConfigParm`, so the agent can load samples into ReaSamplOmatic5000 by code (`FILE0`). Without it, building a drum kit or a sampled instrument needed clicks in the plugin window.
 - **`track_arm_midi_keyboard`:** arms a track for a MIDI keyboard with the right input code (the value `-1` the server used means "no input", not "all MIDI").
@@ -46,7 +46,7 @@ In REAPER, run `vendor/Reaper-MCP/reaper_scripts/reaper_mcp_server.lua` (Actions
 
 ## Tests
 
-GitHub Actions applies the patch to Reaper-MCP v0.8.2 and runs, on every push: the upstream linter and test suite, and the tests in `tests/` for the new handlers (masking analysis, playback simulator, Lua handlers). None of them need REAPER.
+GitHub Actions applies the patch to Reaper-MCP v0.8.2 and runs, on every push: the upstream linter and test suite (686 tests), and the tests in `tests/` for the new handlers (masking analysis, playback simulator, Lua handlers). None of them need REAPER.
 
 ## Limits
 
