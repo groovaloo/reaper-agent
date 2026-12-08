@@ -1,0 +1,7 @@
+reaper-agent
+Copyright 2026 Nuno Cunha
+
+extensions/reaper-mcp-v0.8.2-extensions.patch modifies Reaper-MCP
+(https://github.com/xDarkzx/Reaper-MCP), Copyright Daniel Hodgetts,
+licensed under the Apache License, Version 2.0. The patch is distributed
+under the same licence.

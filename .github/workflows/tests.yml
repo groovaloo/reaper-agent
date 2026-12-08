@@ -1,0 +1,23 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  patched-server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch Reaper-MCP v0.8.2 and apply the extensions
+        run: |
+          git clone --quiet --depth 1 --branch v0.8.2 https://github.com/xDarkzx/Reaper-MCP.git vendor/Reaper-MCP
+          git -C vendor/Reaper-MCP apply ../../extensions/reaper-mcp-v0.8.2-extensions.patch
+      - run: pip install -e "vendor/Reaper-MCP[dev,analysis]"
+      - name: Lint (upstream rules)
+        run: cd vendor/Reaper-MCP && ruff check .
+      - name: Upstream test suite, with the extensions applied
+        run: cd vendor/Reaper-MCP && pytest tests/ -q
+      - name: Tests for the extensions
+        run: python -m unittest discover -s tests -v
+      - name: Agent and tools compile
+        run: python -m py_compile agent.py tools/*.py earlier-bridge/client.py

@@ -1,0 +1,906 @@
+diff --git a/reaper_mcp/knowledge/producao.md b/reaper_mcp/knowledge/producao.md
+new file mode 100644
+index 0000000..c2285d9
+--- /dev/null
++++ b/reaper_mcp/knowledge/producao.md
+@@ -0,0 +1,84 @@
++## frequencias
++# Mapa de frequências (ponto de partida, confirmar sempre com medição e ouvido)
++- 20-60 Hz: sub. Só bombo/baixo/sintetizadores; cortar tudo o resto abaixo de ~30-40 Hz (passa-altos).
++- 60-250 Hz: graves (corpo do baixo, bombo, base do piano e das cordas graves).
++- 100-200 Hz: "boom". 200-500 Hz: "lama" (mud), onde mais se acumula energia e onde a maioria dos problemas aparece.
++- 500 Hz-2 kHz: corpo e carácter dos instrumentos médios (trombones, trompas, vozes, guitarra, piano).
++- 2-5 kHz: presença, ataque, inteligibilidade; 2,5-4 kHz em excesso soa áspero/cansativo (harshness).
++- 5-8 kHz: definição, sibilância (voz 5-8 kHz). 8-20 kHz: brilho e "ar".
++- Referência por instrumento: voz presença 2,5-4,5 kHz, lama 200-500 Hz; piano fundamentais 50-150 Hz, articulação 1,5-5 kHz; cordas calor/lama 200-350 Hz, ar 3,5-6 kHz; metais corpo 200-800 Hz, brilho 2-4 kHz (cuidado, fica áspero); bombo corpo 60-100 Hz, clique 2-5 kHz; baixo 40-100 Hz, definição 700-900 Hz.
++- Os números variam de fonte para fonte: são hipóteses a verificar com analyze_frequency_spectrum/analyze_masking, nunca regras absolutas.
++
++## mascaramento
++# Mascaramento (um som tapa outro na mesma banda e ao mesmo tempo)
++- Detetar: analyze_masking com stems. Duas pistas a menos de 6 dB uma da outra na mesma banda disputam-na; se uma está mais de 6 dB acima, tapa a outra.
++- Soluções por ordem de preferência: (1) arranjo: mudar de oitava/registo, não tocar os dois juntos, dar a frase a um só instrumento de cada vez; (2) volume relativo; (3) EQ subtrativa (cortar 2-4 dB no que tapa, largura Q média, na banda em conflito) em vez de subir o que está tapado; (4) pan/estéreo; (5) sidechain/compressão dinâmica para ceder espaço só quando o outro toca; (6) EQ dinâmica.
++- Cortar passa-altos em tudo o que não precisa de graves (cordas agudas, vozes, pratos: ~80-120 Hz) liberta o baixo e o bombo.
++- Em música ORQUESTRAL a sobreposição é normal e desejada (as secções fundem-se); o que é problema é a acumulação nos médios-graves (200-500 Hz) e um instrumento a tapar o que deve ser o protagonista (melodia). Decidir primeiro quem é o protagonista de cada momento (melodia) e quem acompanha; só cortar o acompanhamento nas bandas do protagonista.
++- Conflitos típicos: baixo vs bombo (50-100 Hz) → sidechain ou EQ complementar; trombones/trompas vs cordas violas/violoncelos (200-1600 Hz) → trombones cortados 2-3 dB a 400-800 Hz e/ou uma oitava abaixo; piano vs guitarra/Rhodes (200-2000 Hz); voz vs tudo (1-4 kHz) → abrir um buraco de 2-3 dB ali nos outros.
++- Dizer ao músico/compositor (aviso do agente): "estes dois instrumentos disputam X-Y Hz durante Z% do troço; sugiro mudar o registo de um, ou não os tocar ao mesmo tempo".
++
++## mistura
++# Fluxo de mistura
++1. Organizar: nomes, cores, agrupar em busses (cordas, metais, bateria, voz). Sem clipping em nenhuma pista (picos abaixo de ~-6 dBFS antes do master).
++2. Balanço de volumes só com faders e panning (sem EQ). Começar pelo elemento principal (bombo/voz/melodia) e juntar o resto.
++3. EQ subtrativa e passa-altos, depois compressão (controlar dinâmica, não esmagar), depois EQ aditiva suave.
++4. Espaço: reverb e eco em sends partilhados (poucos, bem escolhidos), reverbs mais longos atrás, secos à frente. Cortar graves (<200 Hz) e agudos extremos do retorno de reverb para não enlamear.
++5. Estéreo: graves e voz principal ao centro; larguras nos médios/agudos. Verificar mono (analyze_stereo_field, correlação > ~0).
++6. Automação de volume (modo fader, ScaleToEnvelopeMode) para crescendos e destaques.
++7. Reservar headroom: mistura a -6 dBFS de pico antes de masterizar.
++8. Antes de passar a masterização: correr analyze_masking, analyze_frequency_spectrum, analyze_loudness, analyze_stereo_field, analyze_clipping.
++
++## masterizacao
++# Masterização
++- Alvos de volume (LUFS integrado): streaming/Spotify/YouTube -14; Apple Music -16; clube -8 a -9; broadcast -23. True peak máximo -1 dBTP (-2 dBTP se o master for mais alto que -14 LUFS ou se for para MP3/AAC). Mais alto que -14 só é baixado pelas plataformas: não vale a pena esmagar a dinâmica.
++- Cadeia típica por ordem: (1) correção de problemas (passa-altos ~25-30 Hz, EQ subtrativa suave); (2) compressão suave de "cola" (rácio 1,5-2:1, 1-2 dB de redução); (3) EQ tonal larga (shelves de ±1 dB; mexidas pequenas, nunca >2-3 dB); (4) estéreo (largura só nos agudos, graves em mono abaixo de ~120 Hz); (5) limitador final com ceiling -1 dBTP e ganho para o LUFS alvo; (6) dither se reduzir para 16 bits.
++- Verificar: LUFS integrado e de curto prazo, true peak, correlação estéreo/mono, equilíbrio espectral (analyze_frequency_spectrum: graves não mais de ~6 dB acima ou abaixo dos agudos), clipping. Comparar com uma música de referência do mesmo género.
++- Música calma/orquestral tem grande dinâmica: aceitar LUFS mais baixo (−16 a −18) é legítimo; usar normalização para -14 só se o utilizador pedir (loudnorm) e verificar que não distorce.
++- Exportar master em 24 bits WAV, versão MP3 (192-320 kbps) para partilha. Depois do loudnorm cortar o silêncio final e pôr fade.
++- Nunca masterizar com a mistura a bater em 0 dBFS (sem headroom).
++
++## orquestra
++# Orquestra / sampler (lições deste projeto)
++- Arranjo antes de EQ: se os metais tapam as cordas, primeiro perguntar se no arranjo estão no mesmo registo e à mesma dinâmica.
++- Gama dos instrumentos: violoncelos ~65-1000 Hz, violas ~130-1500 Hz, violinos ~200-3500 Hz (harmónicos até 10 kHz); trombones fundamentais 80-500 Hz com energia até 1,5 kHz; trompas 60-1000 Hz; tímpanos 80-200 Hz.
++- Receitas: cortar lama nos metais (250-500 Hz), subir brilho nos 5-7 kHz só nas cordas (+1 a +2 dB), passa-altos 80 Hz nas cordas agudas, tímpanos com clique nos 3-5 kHz; verificar sempre na mistura completa, não em solo.
++- Medir sempre o resultado com render + numpy; o RS5K não recarrega ficheiros com o mesmo nome.
++
++## reaper
++# Ferramentas REAPER para isto
++- ReaEQ (tipos de banda: 0 low shelf, 1 high shelf, 3 low pass, 4 high pass, 8 band), ReaComp, ReaLimit, ReaXcomp, JSFX analysis/* (gfxanalyzer, spectrograph, loudness_meter).
++- Mixagem automática: engine_mix, engine_master; análise: analyze_loudness, analyze_frequency_spectrum, analyze_masking, analyze_stereo_field, analyze_clipping.
++- Render por lotes pequenos (3-6 stems de cada vez); stems WAV 24 bits.
++- project_backup antes de alterar o que o utilizador tocou. Perguntar qual a pista antes de editar.
++
++## traducao
++# Tradução da mistura (ouvir noutros sistemas) e o "ouvido" do utilizador
++- Porquê: nenhuma análise (espectro, LUFS, masking) substitui ouvir. Os estúdios profissionais mantêm colunas pequenas e "feias" (as Yamaha NS-10, de woofer branco, desenhadas para hi-fi doméstico e adotadas como referência) precisamente porque não embelezam o som: mostram o equilíbrio dos médios e da voz, e se a mistura aguenta nelas, aguenta em quase tudo. Faz-se também o "teste do carro" (antes com cassete): ouvir num sítio que se conhece bem. É prática de ofício, não ciência exata; o que conta é conhecer bem o sistema onde se ouve.
++- Regra para o agente: depois de medir, PEDIR ao utilizador que ouça a mistura em vários sistemas e diga o que ouve; o julgamento final é do ouvido dele. Decidir só quando o equilíbrio se mantém em todos. Explicar o que ouvir em cada um.
++- Antes de comparar: igualar o volume (um som mais alto parece sempre melhor). Ouvir a volume moderado e constante. Usar 2-3 músicas comerciais do mesmo género como referência tonal (não de volume).
++- Sistemas típicos de um utilizador: (1) coluna de televisão barata; (2) auscultadores com cabo (referência de detalhe); (3) auriculares baratos; (4) telemóvel (altifalante). Usar todos os que houver.
++- Que verificar em cada um: telemóvel: a voz/melodia está presente e o arranjo claro sem graves? auriculares baratos: agudos suaves, não estridentes; graves credíveis? coluna de TV: médios claros, graves sem "boom", voz audível; auscultadores: detalhe, estéreo, reverb, sibilância, lama. Mono (somar canais): nada desaparece? (analyze_stereo_field).
++- Exemplos de correção por sintoma: "no telemóvel não se ouve o baixo" → harmónicos do baixo (200-800 Hz) ou saturação suave; "na coluna de TV há boom" → cortar 2-3 dB nos 100-200 Hz; "agudos estridentes nos auriculares" → cortar 2-3 dB a 3-5 kHz ou 6-8 kHz; "a voz perde-se" → abrir espaço de 2-3 dB nos 1-4 kHz dos outros instrumentos.
++- Ferramenta: simulate_playback_systems(wav, systems, start_s, end_s) gera versões aproximadas (mono, telemovel, tv, auriculares_baratos, carro) ao mesmo volume e diz que bandas se perdem/realçam. É simulação (curvas típicas), não substitui os sistemas reais.
++- Guardar as notas do utilizador por sistema e por música (ficheiro de notas do projeto) para o agente aprender os seus gostos e o seu equipamento.
++
++## licoes_sampler
++# Lições práticas de samplers e arranjo (aprendidas num projeto real)
++- Clique 1 s depois de cada nota longa: se se monta um loop como [ataque, loop[x:...]] salta-se o começo do loop e há descontinuidade. O loop tem de começar em loop[0] e só depois fazer crossfade. Para detetar: no stem, procurar o maior salto amostra-a-amostra (np.diff) e ver se coincide com início da nota + duração do ataque do sample.
++- "Parece um órgão" / abafado: sinal de que uma secção usa amostras pobres (GM/SoundFont só até ~12 kHz) ou perdeu a camada aguda. Medir a energia relativa em 1,5-3 kHz e 3-6 kHz e comparar com a mesma secção noutro troço; diferenças de >10 dB denunciam o problema. Quando um glide/efeito substitui uma secção, tem de usar as mesmas amostras reais.
++- Hesitação antes de um acorde: o Attack do sampler (RS5K, p. ex. 400 ms nas cordas) atrasa a chegada. Adiantar (pré-disparar) as notas 0,15-0,3 s para o acorde "chegar" no tempo certo; verificar a soma dos stems em janelas de 50 ms (não pode haver cava antes do acorde).
++- Pistas de áudio com fontes "mortas" ao abrir o projeto dão stems mudos: recarregar as fontes antes de exportar e confirmar o pico de cada stem.
++- RS5K não recarrega ficheiros com o mesmo nome: gerar sempre para pasta nova.
++- Antes de mexer: backup. Depois: medir com render. O utilizador confirma de ouvido; o julgamento final é dele.
++
++## tecnicas_guitarra
++# Vocabulário de técnicas de guitarra (para falar com o utilizador em português simples)
++- **Bending:** empurrar/puxar a corda para o lado; a nota sobe (meio-tom, um tom...).
++- **Vibrato:** abanar o dedo depressa; a altura sobe e desce um pouco, em ondas rápidas. Em português diz-se por vezes "trémulo", o que confunde.
++- **Slide / glissando:** deslizar o dedo ao longo da corda; a nota passa por todas as alturas.
++- **Trémulo (tremolo picking):** repetir a mesma nota muito depressa com a palheta.
++- **Braço do trémulo (whammy bar):** barra na ponte que faz a nota descer e subir.
++- **Palm mute (abafar com a palma):** apoiar a palma junto à ponte para um som curto e seco; típico de riffs de metal.
++- **Power chord:** acorde de duas/três notas (raiz + quinta + oitava). Em Drop D, um dedo atravessado nas 3 cordas graves; traste = raiz (Mi♭ traste 1, Fá 3, Sol 5, Dó 10).
++- Análise de tomadas: abaixo da nota mais grave afinada (Drop D = Ré2 = 73,4 Hz) tratar picos como ruído/manuseamento, não como notas; subidas contínuas de altura são bendings/slides/vibrato, não notas erradas. Um desvio de poucos cêntimos a oscilar depressa é vibrato.
+diff --git a/reaper_mcp/masking.py b/reaper_mcp/masking.py
+new file mode 100644
+index 0000000..ed2d90e
+--- /dev/null
++++ b/reaper_mcp/masking.py
+@@ -0,0 +1,111 @@
++"""Deteção de mascaramento de frequências entre pistas (só numpy).
++
++Extensão própria do projeto reaper-bridge (não existe no reaper-mcp original).
++Recebe sinais mono já carregados (stems) e diz, por banda de 1/3 de oitava e
++por janela de tempo, onde duas pistas disputam a mesma frequência ao mesmo
++tempo — o que um bom produtor verifica antes de misturar.
++"""
++
++import numpy as np
++
++# Centros de 1/3 de oitava, 50 Hz a 16 kHz.
++_CENTERS = [50 * 2 ** (i / 3) for i in range(0, 26)]
++_CENTERS = [c for c in _CENTERS if c <= 16000]
++_EDGES = [(c / 2 ** (1 / 6), c * 2 ** (1 / 6)) for c in _CENTERS]
++
++
++def band_levels(x: np.ndarray, sr: int) -> np.ndarray:
++    """Nível (dB, escala digital) por banda de 1/3 de oitava."""
++    n = 1 << 14
++    if x.size < n:
++        x = np.pad(x, (0, n - x.size))
++    acc = None
++    win = np.hanning(n)
++    for i in range(0, x.size - n + 1, n // 2):
++        sp = np.abs(np.fft.rfft(x[i:i + n] * win)) ** 2
++        acc = sp if acc is None else acc + sp
++    f = np.fft.rfftfreq(n, 1.0 / sr)
++    out = np.empty(len(_EDGES))
++    for k, (lo, hi) in enumerate(_EDGES):
++        out[k] = 10 * np.log10(acc[(f >= lo) & (f < hi)].sum() + 1e-20)
++    return out
++
++
++def _advice(masked: str, masker: str, lo: float, hi: float, diff: float, frac: float) -> str:
++    base = (f"'{masked}' e '{masker}' disputam {lo:.0f}-{hi:.0f} Hz "
++            f"(em {frac * 100:.0f}% do troço)")
++    if diff <= 3:
++        return (base + ". Níveis quase iguais: nenhuma se ouve bem. Escolher quem "
++                "fica com esta zona: cortar 3-4 dB na outra com EQ, ou pôr uma delas "
++                "uma oitava acima/abaixo, ou não as tocar ao mesmo tempo.")
++    return (base + f". '{masker}' está {diff:.0f} dB acima e tapa '{masked}'. "
++            f"Cortar 2-4 dB em '{masker}' nesta zona, ou mudar o registo de uma delas, "
++            "ou não dobrar estes instrumentos aqui.")
++
++
++def analyze_masking(stems: dict, sr: int, window_s: float = 4.0,
++                    fight_db: float = 6.0, floor_db: float = 30.0,
++                    min_fraction: float = 0.3) -> dict:
++    """stems: {nome: sinal mono}, todos com o mesmo sr e o mesmo início.
++
++    Duas pistas "disputam" uma banda numa janela se ambas estão a menos de
++    `floor_db` abaixo do pico dessa pista (audíveis) e a diferença entre elas
++    é <= `fight_db`. Devolve conflitos presentes em >= `min_fraction` das
++    janelas em que as duas tocam.
++    """
++    mudas = [k for k, x in stems.items() if float(np.abs(x).max()) < 1e-4]  # abaixo de -80 dBFS
++    stems = {k: x for k, x in stems.items() if k not in mudas}
++    names = list(stems)
++    if len(names) < 2:
++        return {"pistas": names, "pistas_mudas": mudas, "conflitos": [],
++                "resumo": "Menos de 2 pistas com som; nada para comparar. Pistas mudas: " + ", ".join(mudas)}
++    w = int(window_s * sr)
++    nwin = max(int(min(len(s) for s in stems.values()) // w), 1)
++    lev = {k: [band_levels(stems[k][j * w:(j + 1) * w], sr) for j in range(nwin)] for k in names}
++    peak = {k: max(l.max() for l in lev[k]) for k in names}
++    active = {k: [bool(l.max() > peak[k] - 40) for l in lev[k]] for k in names}
++
++    found = []
++    for a in range(len(names)):
++        for b in range(a + 1, len(names)):
++            A, B = names[a], names[b]
++            for band, (lo, hi) in enumerate(_EDGES):
++                hits, both = [], 0
++                for j in range(nwin):
++                    if not (active[A][j] and active[B][j]):
++                        continue
++                    both += 1
++                    la, lb = lev[A][j][band], lev[B][j][band]
++                    if la > peak[A] - floor_db and lb > peak[B] - floor_db and abs(la - lb) <= fight_db:
++                        hits.append(j)
++                if both and len(hits) / both >= min_fraction:
++                    sdiff = float(np.mean([lev[A][j][band] - lev[B][j][band] for j in hits]))
++                    found.append({"a": A, "b": B, "lo": lo, "hi": hi, "frac": len(hits) / both,
++                                  "diff": abs(sdiff), "masker": A if sdiff > 0 else B,
++                                  "masked": B if sdiff > 0 else A})
++    # fundir bandas vizinhas do mesmo par
++    merged = []
++    for c in found:
++        m = merged[-1] if merged else None
++        if m and m["a"] == c["a"] and m["b"] == c["b"] and c["lo"] <= m["hi"] + 1:
++            m["hi"] = c["hi"]
++            m["frac"] = max(m["frac"], c["frac"])
++            m["diff"] = (m["diff"] * m["n"] + c["diff"]) / (m["n"] + 1)
++            m["n"] += 1
++        else:
++            merged.append(dict(c, n=1))
++    out = []
++    for m in merged:
++        out.append({
++            "faixa_a": m["a"], "faixa_b": m["b"],
++            "banda_hz": [round(m["lo"]), round(m["hi"])],
++            "fracao_do_tempo": round(m["frac"], 2),
++            "diferenca_media_db": round(m["diff"], 1),
++            "gravidade": round(m["frac"] * m["n"] / (1 + m["diff"] / 6), 2),
++            "aviso": _advice(m["masked"], m["masker"], m["lo"], m["hi"], m["diff"], m["frac"]),
++        })
++    out.sort(key=lambda c: -c["gravidade"])
++    return {"janela_s": window_s, "n_janelas": nwin, "pistas": names, "pistas_mudas": mudas,
++            "conflitos": out[:15],
++            "resumo": ("Sem sobreposições relevantes." if not out else
++                       f"{len(out)} zonas de sobreposição; as mais graves primeiro.")}
+diff --git a/reaper_mcp/playback_sim.py b/reaper_mcp/playback_sim.py
+new file mode 100644
+index 0000000..c8a62d8
+--- /dev/null
++++ b/reaper_mcp/playback_sim.py
+@@ -0,0 +1,46 @@
++"""Simulador aproximado de sistemas de reprodução (só numpy).
++
++Extensão própria do reaper-bridge. NÃO substitui ouvir nos sistemas reais: são curvas de resposta
++típicas (pontos em Hz/dB, interpolados em log-frequência) aplicadas por FFT, para o agente e o utilizador
++terem uma ideia de como a mistura aguenta em sistemas pequenos antes de ouvir nos reais.
++"""
++import numpy as np
++
++# (Hz, dB) — aproximações genéricas, nao medições de nenhum modelo concreto.
++SISTEMAS = {
++    "mono": {"descricao": "soma dos dois canais (colunas de telemóvel/bluetooth, clubes)", "mono": True, "curva": None},
++    "telemovel": {"descricao": "altifalante de telemóvel: sem graves, médios-agudos salientes", "mono": True,
++                  "curva": [(20, -60), (150, -40), (300, -12), (500, -3), (1000, 0), (3000, 4), (6000, 2), (9000, -6), (14000, -30), (20000, -50)]},
++    "tv": {"descricao": "coluna de TV barata: graves fracos com bojo ~150 Hz, agudos recortados",
++           "mono": False, "curva": [(20, -40), (60, -18), (100, -3), (150, 3), (250, 1), (1000, 0), (3000, 1), (6000, -3), (10000, -10), (16000, -24), (20000, -40)]},
++    "auriculares_baratos": {"descricao": "auriculares baratos: graves exagerados, pico agudo 3-5 kHz",
++                            "mono": False, "curva": [(20, 2), (60, 6), (120, 4), (300, 0), (1000, 0), (3500, 5), (6000, 2), (10000, -6), (16000, -18), (20000, -30)]},
++    "carro": {"descricao": "carro: boom 80-150 Hz, ruído de fundo come os agudos suaves", "mono": False,
++              "curva": [(20, -10), (50, 3), (100, 6), (200, 2), (1000, 0), (4000, -2), (8000, -6), (16000, -15), (20000, -25)]},
++}
++
++
++def _filtrar(x: np.ndarray, sr: int, curva) -> np.ndarray:
++    n = 1
++    while n < len(x) + 4096:
++        n <<= 1
++    X = np.fft.rfft(x, n)
++    f = np.fft.rfftfreq(n, 1.0 / sr)
++    hz = np.array([p[0] for p in curva], float); db = np.array([p[1] for p in curva], float)
++    g = 10 ** (np.interp(np.log10(np.maximum(f, 1.0)), np.log10(hz), db) / 20)
++    return np.fft.irfft(X * g, n)[: len(x)]
++
++
++def simular(x: np.ndarray, sr: int, sistema: str) -> np.ndarray:
++    """x: (N,) ou (N,2). Devolve estéreo (N,2). Mantém o volume percebido: ajusta para o mesmo RMS que a entrada."""
++    s = SISTEMAS[sistema]
++    st = np.stack([x, x], 1) if x.ndim == 1 else x
++    ref = float(np.sqrt((st ** 2).mean()) + 1e-12)
++    if s["mono"]:
++        m = st.mean(1); st = np.stack([m, m], 1)
++    if s["curva"]:
++        st = np.stack([_filtrar(st[:, c], sr, s["curva"]) for c in range(2)], 1)
++    out = float(np.sqrt((st ** 2).mean()) + 1e-12)
++    st = st * (ref / out)  # igual volume global (igualar volumes antes de comparar)
++    pico = float(np.abs(st).max())
++    return st / pico * 0.95 if pico > 0.95 else st
+diff --git a/reaper_mcp/tools/analysis_tools.py b/reaper_mcp/tools/analysis_tools.py
+index 84c7a41..35087e6 100644
+--- a/reaper_mcp/tools/analysis_tools.py
++++ b/reaper_mcp/tools/analysis_tools.py
+@@ -567,6 +567,98 @@ def register(mcp: FastMCP):
+             "hint": hint,
+         }
+ 
++    @mcp.tool()
++    async def simulate_playback_systems(wav_path: str, systems: list[str] | None = None,
++                                        start_s: float = 0.0, end_s: float = 0.0) -> dict:
++        """Gera versões aproximadas da mistura como soariam em sistemas pequenos (mono, telemovel, tv,
++        auriculares_baratos, carro), com o MESMO volume, para o utilizador ouvir e comparar antes de decidir.
++
++        É uma simulação (curvas típicas), não substitui ouvir nos sistemas reais do utilizador.
++        Escreve ao lado do ficheiro original: <nome>__<sistema>.wav (16 bits). Devolve também, por sistema,
++        as bandas mais perdidas/realçadas em relação ao original para o agente dar sugestões.
++
++        Args:
++            wav_path: WAV (mistura ou master) a simular.
++            systems: lista de sistemas (omitir = todos).
++            start_s/end_s: excerto em segundos (0 = ficheiro todo); recomendável 30-60 s para ser rápido.
++        """
++        from reaper_mcp.playback_sim import SISTEMAS, simular
++        from reaper_mcp.masking import band_levels, _CENTERS
++        samples, sr = _load_wav(wav_path)
++        a = int(start_s * sr); b = int(end_s * sr) if end_s > 0 else len(samples)
++        seg = samples[a:b].astype(np.float64)
++        if seg.ndim == 1:
++            seg = np.stack([seg, seg], 1)
++        names = systems or list(SISTEMAS)
++        base = band_levels(seg.mean(1), sr)
++        out = {}
++        for nm in names:
++            if nm not in SISTEMAS:
++                raise ReaperMCPError(ErrorCode.COMMAND_FAILED, f"Sistema desconhecido: {nm}. Opções: {list(SISTEMAS)}")
++            y = simular(seg, sr, nm)
++            path = os.path.splitext(_safe_audio_path(wav_path))[0] + f"__{nm}.wav"
++            sf.write(path, y, sr, subtype="PCM_16")
++            lv = band_levels(y.mean(1), sr) - base
++            perdidas = [f"{c:.0f} Hz ({d:+.0f} dB)" for c, d in zip(_CENTERS, lv) if d < -9][:6]
++            realcadas = [f"{c:.0f} Hz ({d:+.0f} dB)" for c, d in zip(_CENTERS, lv) if d > 3][:6]
++            out[nm] = {"ficheiro": path, "descricao": SISTEMAS[nm]["descricao"],
++                       "bandas_perdidas": perdidas, "bandas_realcadas": realcadas}
++        return {"sistemas": out, "nota": "Simulação aproximada; confirmar de ouvido nos sistemas reais."}
++
++    @mcp.tool()
++    async def producer_knowledge(topic: str = "") -> dict:
++        """Conhecimento de produção/masterização para consultar antes de agir.
++
++        Chamar SEMPRE antes de misturar, masterizar ou resolver conflitos de
++        frequência. Tópicos: frequencias, mascaramento, mistura, masterizacao,
++        orquestra, reaper, traducao, licoes_sampler, tecnicas_guitarra. Sem tópico (ou "todos") devolve a lista e o texto completo.
++        """
++        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "knowledge", "producao.md")
++        with open(path, encoding="utf-8") as fh:
++            raw = fh.read()
++        secs = {}
++        for part in raw.split("## ")[1:]:
++            name, _, body = part.partition("\n")
++            secs[name.strip()] = body.strip()
++        t = topic.strip().lower()
++        if t in secs:
++            return {"topic": t, "texto": secs[t]}
++        return {"topicos": list(secs), "texto": "\n\n".join(secs.values())}
++
++    @mcp.tool()
++    async def analyze_masking(wav_paths: list[str], names: list[str] | None = None,
++                              window_s: float = 4.0) -> dict:
++        """Avisa quando duas ou mais pistas disputam as mesmas frequências ao mesmo tempo.
++
++        Usar ANTES de misturar e ANTES de masterizar: renderizar stems (poucos
++        de cada vez), passar os WAV aqui, e agir sobre os avisos (EQ, mudar de
++        registo/oitava, ou não tocar os dois instrumentos juntos). Os stems
++        têm de começar no mesmo instante e ter a mesma taxa de amostragem.
++
++        Args:
++            wav_paths: caminhos dos stems WAV (2 a 8).
++            names: nomes das pistas, pela mesma ordem (opcional).
++            window_s: tamanho da janela de tempo em segundos.
++
++        Devolve conflitos ordenados por gravidade: pistas, banda em Hz,
++        fração do tempo, diferença em dB e um aviso com sugestão.
++        """
++        from reaper_mcp.masking import analyze_masking as _am
++        if not 2 <= len(wav_paths) <= 8:
++            raise ReaperMCPError(ErrorCode.COMMAND_FAILED, "Dar entre 2 e 8 stems.")
++        names = names or [os.path.splitext(os.path.basename(p))[0] for p in wav_paths]
++        if len(names) != len(wav_paths):
++            raise ReaperMCPError(ErrorCode.COMMAND_FAILED, "names e wav_paths com tamanhos diferentes.")
++        stems, rate = {}, None
++        for n, p in zip(names, wav_paths):
++            s, sr = _load_wav(p)
++            if rate is not None and sr != rate:
++                raise ReaperMCPError(ErrorCode.COMMAND_FAILED,
++                                     f"Taxas diferentes ({rate} vs {sr}); re-renderizar à mesma taxa.")
++            rate = sr
++            stems[n] = _to_mono(s.astype(np.float64))
++        return _am(stems, rate, window_s=window_s)
++
+     @mcp.tool()
+     async def analyze_stereo_field(wav_path: str) -> dict:
+         """Stereo correlation, mid/side balance, and width estimate.
+diff --git a/reaper_mcp/tools/fx_tools.py b/reaper_mcp/tools/fx_tools.py
+index 8a8940f..76fe8ae 100644
+--- a/reaper_mcp/tools/fx_tools.py
++++ b/reaper_mcp/tools/fx_tools.py
+@@ -300,6 +300,36 @@ def register(mcp: FastMCP):
+             include_params=include_params,
+         )
+ 
++    @mcp.tool()
++    async def fx_set_named_config(track_index: int, fx_index: int, param_name: str, value: str) -> dict:
++        """Set a plugin's named config param via TrackFX_SetNamedConfigParm.
++
++        Extensão própria (não faz parte do reaper-mcp original) — para
++        plugins Cockos nativos que suportam parâmetros de configuração fora
++        da lista de automação normal. Uso confirmado: carregar um sample em
++        ReaSamplOmatic5000 com param_name="FILE0" e value=<caminho absoluto
++        do .wav>. Nem todos os plugins suportam named config params — o
++        sfizz, por exemplo, não (o .sfz só carrega manualmente na UI).
++
++        Args:
++            track_index: 0-based track index, or -1 for the master track.
++            fx_index: 0-based FX chain index.
++            param_name: Named config key (e.g. "FILE0" for RS5K).
++            value: Value to set (always sent as a string).
++        """
++        _check_track_index(track_index)
++        if fx_index < 0:
++            raise ReaperMCPError(ErrorCode.VALUE_OUT_OF_RANGE, "fx_index must be >= 0")
++        if not param_name:
++            raise ReaperMCPError(ErrorCode.MISSING_PARAMETER, "param_name cannot be empty")
++        return await client.execute(
++            "fx_set_named_config",
++            track_index=track_index,
++            fx_index=fx_index,
++            param_name=param_name,
++            value=value,
++        )
++
+     @mcp.tool()
+     async def fx_navigate_preset(track_index: int, fx_index: int, direction: int) -> dict:
+         """Step to next/previous preset.
+diff --git a/reaper_mcp/tools/track_tools.py b/reaper_mcp/tools/track_tools.py
+index 774fbda..d66c5bb 100644
+--- a/reaper_mcp/tools/track_tools.py
++++ b/reaper_mcp/tools/track_tools.py
+@@ -251,6 +251,10 @@ def register(mcp: FastMCP):
+     async def track_set_input(track_index: int, input_index: int) -> dict:
+         """Set recording input. 0=none, 1-1024=mono, 1024+=stereo, 4096+=MIDI, -1=MIDI all.
+ 
++        -1 is translated to 6112 (MIDI, all devices, all channels): REAPER itself
++        treats a raw -1 as "no input", which leaves a keyboard silent. To arm a
++        track for a MIDI keyboard use track_arm_midi_keyboard instead.
++
+         Args:
+             track_index: 0-based track index.
+             input_index: Input channel index. Valid values: -1 (MIDI all inputs), or >= 0.
+@@ -262,8 +266,37 @@ def register(mcp: FastMCP):
+                 ErrorCode.VALUE_OUT_OF_RANGE,
+                 f"input_index must be -1 (MIDI all) or >= 0, got {input_index}",
+             )
++        if input_index == -1:
++            input_index = 4096 + (63 << 5)
+         return await client.execute("track_set_input", track_index=track_index, input_index=input_index)
+ 
++    @mcp.tool()
++    async def track_arm_midi_keyboard(
++        track_index: int, device: int = 63, channel: int = 0, monitor: bool = True
++    ) -> dict:
++        """Arm a track for a MIDI keyboard (e.g. the Akai MPK mini 3) in one call.
++
++        Sets the record input to MIDI, arms the track and turns input monitoring
++        on so the keyboard sounds through the track's instrument even while stopped.
++
++        Args:
++            track_index: 0-based track index (put the instrument VSTi on it first).
++            device: MIDI device id as listed in REAPER's Preferences > MIDI Inputs
++                (the ID column; the MPK mini 3 shows as hw:M3, ID 2 on this PC).
++                Default 63 = all enabled devices.
++            channel: MIDI channel 1-16, or 0 for all channels.
++            monitor: Turn input monitoring on (default True).
++        """
++        if track_index < 0:
++            raise ReaperMCPError(ErrorCode.VALUE_OUT_OF_RANGE, "track_index must be >= 0")
++        if not 0 <= device <= 63:
++            raise ReaperMCPError(ErrorCode.VALUE_OUT_OF_RANGE, f"device must be 0-63, got {device}")
++        if not 0 <= channel <= 16:
++            raise ReaperMCPError(ErrorCode.VALUE_OUT_OF_RANGE, f"channel must be 0-16, got {channel}")
++        return await client.execute(
++            "track_arm_midi_keyboard", track_index=track_index, device=device, channel=channel, monitor=monitor
++        )
++
+     @mcp.tool()
+     async def track_get_mixer_state() -> dict:
+         """Get mixer state for all tracks (volumes, pans, mutes, solos, sends)."""
+diff --git a/reaper_scripts/reaper_mcp_server.lua b/reaper_scripts/reaper_mcp_server.lua
+index b5f2e3f..031cda2 100644
+--- a/reaper_scripts/reaper_mcp_server.lua
++++ b/reaper_scripts/reaper_mcp_server.lua
+@@ -996,6 +996,7 @@ function track.track_create(p)
+     reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", p.name, true)
+   end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: track_create " .. (p.name or ""), -1)
+   return build_track_info(tr, idx)
+ end
+@@ -1064,6 +1065,7 @@ function track.track_delete_batch(p)
+     table.insert(deleted_tracks, 1, {track_index = ti, name = name or ""})
+   end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: track_delete_batch", -1)
+ 
+   return {
+@@ -1081,6 +1083,7 @@ function track.track_rename(p)
+   if not p.name then return nil, "Missing parameter: name" end
+   reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", p.name, true)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_track_info(tr, idx)
+ end
+ 
+@@ -1127,6 +1130,7 @@ function track.track_set_color(p)
+   if not tr then return nil, err end
+   reaper.SetMediaTrackInfo_Value(tr, "I_CUSTOMCOLOR", native_color(p.r, p.g, p.b))
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_track_info(tr, idx)
+ end
+ 
+@@ -1151,6 +1155,20 @@ function track.track_set_input(p)
+   return build_track_info(tr, idx)
+ end
+ 
++function track.track_arm_midi_keyboard(p)
++  local tr, idx, err = get_numbered_track(p)
++  if not tr then return nil, err end
++  -- I_RECINPUT para MIDI = 4096 + canal (0 = todos) + (dispositivo << 5);
++  -- dispositivo 63 = todos os dispositivos MIDI. -1 NAO e "MIDI all" (e "sem entrada").
++  local dev = math.floor(p.device or 63)
++  local ch = math.floor(p.channel or 0)
++  reaper.SetMediaTrackInfo_Value(tr, "I_RECINPUT", 4096 + ch + (dev << 5))
++  reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 1)
++  -- 1 = monitor ligado, para o teclado soar mesmo com o transporte parado
++  reaper.SetMediaTrackInfo_Value(tr, "I_RECMON", p.monitor == false and 0 or 1)
++  return build_track_info(tr, idx)
++end
++
+ function track.track_get_mixer_state(p)
+   local n = reaper.CountTracks(0)
+   local tracks = {}
+@@ -1892,6 +1910,34 @@ function fx.fx_set_preset(p)
+   return result
+ end
+ 
++-- Extensão própria (groovaloo; não faz parte do reaper-mcp original): expõe
++-- TrackFX_SetNamedConfigParm para carregar samples por código em plugins
++-- Cockos nativos que a suportam (confirmado: ReaSamplOmatic5000 via
++-- "FILE0"). Não é genérico para todos os plugins — sfizz, por exemplo,
++-- não implementa named config params para o ficheiro .sfz (confirmado em
++-- fóruns do Cockos), por isso continua a precisar de carregamento manual
++-- na interface. Ver NOTES.md.
++function fx.fx_set_named_config(p)
++  local tr, idx, err = get_track(p)
++  if not tr then return nil, err end
++  if not p.param_name then return nil, "Missing parameter: param_name" end
++  if p.value == nil then return nil, "Missing parameter: value" end
++  local fi, ferr = get_fx_index(tr, p)
++  if not fi then return nil, ferr end
++
++  local ok = reaper.TrackFX_SetNamedConfigParm(tr, fi, tostring(p.param_name), tostring(p.value))
++  if not ok then
++    return nil, string.format(
++      "TrackFX_SetNamedConfigParm failed for param %q on this plugin — it "
++      .. "may not support named config params, or the name/value is wrong.",
++      tostring(p.param_name))
++  end
++
++  local read_ok, current = reaper.TrackFX_GetNamedConfigParm(tr, fi, tostring(p.param_name))
++  local _, fx_name = reaper.TrackFX_GetFXName(tr, fi, "")
++  return {fx_name = fx_name, param_name = p.param_name, value_set = p.value, current = read_ok and current or nil}
++end
++
+ function fx.fx_navigate_preset(p)
+   local tr, idx, err = get_track(p)
+   if not tr then return nil, err end
+@@ -2121,6 +2167,7 @@ function item.item_select(p)
+   if sel == nil then sel = true end
+   reaper.SetMediaItemSelected(it, sel)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, math.floor(p.item_index))
+ end
+ 
+@@ -2132,6 +2179,7 @@ function item.item_split(p)
+   local new_item = reaper.SplitMediaItem(it, p.position)
+   if not new_item then return nil, "Split failed - position may be outside item bounds" end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   -- SplitMediaItem appends the new item at the end of REAPER's global item
+   -- list, not at item_index+1 — resolve its real index by pointer lookup
+   -- (same technique used by item_split_at_transients/item_split_at_positions).
+@@ -2154,6 +2202,7 @@ function item.item_delete(p)
+   local tr_idx = math.floor(reaper.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER") - 1)
+   reaper.DeleteTrackMediaItem(tr, it)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {
+     deleted_index = math.floor(p.item_index), remaining_items = reaper.CountMediaItems(0),
+     deleted = {position = pos, length = len, track_index = tr_idx, track_name = tr_name or ""}
+@@ -2166,6 +2215,7 @@ function item.item_move(p)
+   if p.new_position == nil then return nil, "Missing parameter: new_position" end
+   reaper.SetMediaItemInfo_Value(it, "D_POSITION", p.new_position)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, math.floor(p.item_index))
+ end
+ 
+@@ -2175,6 +2225,7 @@ function item.item_set_length(p)
+   if not p.length or p.length <= 0 then return nil, "Length must be > 0" end
+   reaper.SetMediaItemInfo_Value(it, "D_LENGTH", p.length)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, math.floor(p.item_index))
+ end
+ 
+@@ -2184,6 +2235,7 @@ function item.item_set_volume(p)
+   if p.volume_db == nil then return nil, "Missing parameter: volume_db" end
+   reaper.SetMediaItemInfo_Value(it, "D_VOL", vol_from_db(p.volume_db))
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, math.floor(p.item_index))
+ end
+ 
+@@ -2192,6 +2244,7 @@ function item.item_set_mute(p)
+   if not it then return nil, "Item not found" end
+   reaper.SetMediaItemInfo_Value(it, "B_MUTE", p.mute and 1 or 0)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, math.floor(p.item_index))
+ end
+ 
+@@ -2201,6 +2254,7 @@ function item.item_set_fade(p)
+   if p.fade_in and p.fade_in >= 0 then reaper.SetMediaItemInfo_Value(it, "D_FADEINLEN", p.fade_in) end
+   if p.fade_out and p.fade_out >= 0 then reaper.SetMediaItemInfo_Value(it, "D_FADEOUTLEN", p.fade_out) end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, math.floor(p.item_index))
+ end
+ 
+@@ -2214,6 +2268,7 @@ function item.item_insert_media(p)
+   reaper.SetOnlyTrackSelected(tr)
+   reaper.InsertMedia(p.path, 0)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   local n = reaper.CountTrackMediaItems(tr)
+   if n > 0 then
+     local it = reaper.GetTrackMediaItem(tr, n - 1)
+@@ -2236,6 +2291,7 @@ function item.item_create_midi(p)
+     return nil, "Failed to create MIDI item"
+   end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   -- Find the item index
+   local total = reaper.CountMediaItems(0)
+   local item_idx = total - 1
+@@ -2253,6 +2309,7 @@ function item.item_move_to_track(p)
+   if not dest then return nil, "Destination track not found" end
+   reaper.MoveMediaItemToTrack(it, dest)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, math.floor(p.item_index))
+ end
+ 
+@@ -2315,6 +2372,7 @@ function item.items_apply(p)
+   for i, e in ipairs(deletes) do apply_one(#non_deletes + i - 1, e) end
+ 
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("items_apply", -1)
+   return {success = true, applied = applied, errors = errors}
+ end
+@@ -2346,6 +2404,7 @@ function item.item_split_at_transients(p)
+   local count_after = reaper.CountMediaItems(0)
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: item_split_at_transients", -1)
+ 
+   -- Build a global-index lookup (one O(N) pass) so per-chop lookup is O(1).
+@@ -2420,6 +2479,7 @@ function item.item_split_at_positions(p)
+ 
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: item_split_at_positions", -1)
+ 
+   -- Re-collect resulting items in playback order.
+@@ -2476,6 +2536,7 @@ function item.take_set_pitch(p)
+   reaper.Undo_BeginBlock()
+   reaper.SetMediaItemTakeInfo_Value(take, "D_PITCH", p.semitones)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: take_set_pitch", -1)
+ 
+   return {
+@@ -2503,6 +2564,7 @@ function item.take_set_playrate(p)
+     reaper.SetMediaItemTakeInfo_Value(take, "B_PPITCH", p.preserve_pitch and 1 or 0)
+   end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: take_set_playrate", -1)
+ 
+   return {
+@@ -2528,6 +2590,7 @@ function item.take_set_reversed(p)
+   reaper.Main_OnCommand(41051, 0)  -- Item: Reverse items as new take
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: take_set_reversed", -1)
+ 
+   return {item_index = idx, reversed = true}
+@@ -2606,6 +2669,7 @@ function item.item_duplicate(p)
+ 
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: item_duplicate x" .. count, -1)
+ 
+   return {
+@@ -2734,6 +2798,7 @@ function item.chops_create_virtual_slice(p)
+   end
+ 
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: chops_create_virtual_slice", -1)
+ 
+   -- Resolve the real index after the insert, same reasoning as
+@@ -2802,6 +2867,7 @@ function item.item_clone_to_position(p)
+ 
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("MCP: item_clone_to_position", -1)
+ 
+   if not new_item then return nil, "Failed to clone item" end
+@@ -2975,6 +3041,7 @@ function marker.markers_apply(p)
+   for i, e in ipairs(deletes) do apply_one(#non_deletes + i - 1, e) end
+ 
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("markers_apply", -1)
+   return {success = true, applied = applied, errors = errors}
+ end
+@@ -3253,6 +3320,9 @@ function midi.midi_insert_notes_batch(p)
+     end
+   end
+   reaper.MIDI_Sort(take)
++  reaper.UpdateItemInProject(it)
++  reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): this was the real place where notes stayed silent/invisible
+   local _, notes, ccs, sysex = reaper.MIDI_CountEvts(take)
+   reaper.Undo_EndBlock("MCP: midi_insert_notes_batch (" .. count .. " notes)", -1)
+   return {inserted_count = count, total_notes = notes, total_ccs = ccs}
+@@ -3520,6 +3590,7 @@ function midi.midi_set_item_extents(p)
+   if not p.start_qn or not p.end_qn then return nil, "Missing parameter: start_qn/end_qn" end
+   reaper.MIDI_SetItemExtents(it, p.start_qn, p.end_qn)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return build_item_info(it, idx)
+ end
+ 
+@@ -3576,6 +3647,7 @@ function compose.wipe_all_midi(p)
+   end
+ 
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("wipe_all_midi", -1)
+   return {success = true, items_deleted = total_deleted, tracks_wiped = tracks_wiped}
+ end
+@@ -3794,6 +3866,7 @@ function compose.compose_arrangement(p)
+ 
+     -- Update arrange view after each track so user sees real-time progress
+     reaper.UpdateArrange()
++    reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   end
+ 
+   reaper.Undo_EndBlock("compose_arrangement", -1)
+@@ -3811,6 +3884,7 @@ function compose.compose_ensure_tracks(p)
+     reaper.InsertTrackAtIndex(i, true)
+   end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {success = true, tracks_ensured = max_ti + 1, tracks_existing = existing}
+ end
+ 
+@@ -3943,6 +4017,7 @@ function compose.compose_single_track(p)
+ 
+   reaper.Undo_EndBlock("compose track " .. ti, -1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+ 
+   return {
+     success = true,
+@@ -4121,6 +4196,7 @@ function compose.edit_section(p)
+   end
+ 
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("edit_section", -1)
+ 
+   local t_total = os.clock() - t0
+@@ -4186,6 +4262,7 @@ function compose.configure_tracks(p)
+   end
+ 
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("configure_tracks", -1)
+   return {success = true, tracks_configured = #results, tracks = results}
+ end
+@@ -4269,6 +4346,7 @@ function compose.add_markers_batch(p)
+   end
+ 
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("add_markers_batch", -1)
+   return {success = true, items_added = #results, items = results}
+ end
+@@ -4437,6 +4515,7 @@ function compose.setup_fx_chain(p)
+ 
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("setup_fx_chain", -1)
+   -- reaper.ShowConsoleMsg(string.format("  DONE: %d tracks processed\n", #summary))
+   return {success = true, tracks_processed = #summary, summary = summary}
+@@ -4554,6 +4633,7 @@ function compose.setup_effect_bus(p)
+ 
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("setup_effect_bus", -1)
+ 
+   return {
+@@ -4679,6 +4759,7 @@ function compose.setup_master_chain(p)
+   -- Cleanup ALWAYS runs — even if pcall caught an error
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("setup_master_chain", -1)
+ 
+   if not ok then
+@@ -4884,6 +4965,7 @@ function compose.setup_sidechain(p)
+ 
+   reaper.PreventUIRefresh(-1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   reaper.Undo_EndBlock("setup_sidechain", -1)
+ 
+   local warnings = {}
+@@ -5142,6 +5224,7 @@ function envelope.envelope_add_points(p)
+   end
+   reaper.Envelope_SortPoints(env)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {success = true, points_added = added}
+ end
+ 
+@@ -5153,6 +5236,7 @@ function envelope.envelope_clear_range(p)
+   if t1 < 0 or t1 <= t0 then return nil, "end_time must be > start_time" end
+   reaper.DeleteEnvelopePointRange(env, t0, t1)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {success = true, cleared_range = {start = t0, ["end"] = t1}}
+ end
+ 
+@@ -5290,6 +5374,7 @@ function item.item_take_set_active(p)
+   if not tk then return nil, "Take not found" end
+   reaper.SetActiveTake(tk)
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {success = true, item_index = math.floor(p.item_index), active_take = ti}
+ end
+ 
+@@ -5300,6 +5385,7 @@ function item.item_take_add(p)
+   if not tk then return nil, "Failed to add take" end
+   local new_idx = reaper.CountTakes(it) - 1
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {success = true, item_index = math.floor(p.item_index), new_take_index = new_idx}
+ end
+ 
+@@ -5311,6 +5397,7 @@ function item.item_take_delete_active(p)
+   reaper.SetMediaItemSelected(it, true)
+   reaper.Main_OnCommand(40129, 0)  -- Item: Delete active take from items
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {success = true, item_index = math.floor(p.item_index)}
+ end
+ 
+@@ -5432,6 +5519,7 @@ function track.track_set_state_chunk(p)
+   local ok = reaper.SetTrackStateChunk(tr, reguid_track_chunk(p.chunk), false)
+   if not ok then return nil, "SetTrackStateChunk failed" end
+   reaper.UpdateArrange()
++  reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   return {success = true, track_index = idx}
+ end
+ 
+@@ -5748,6 +5836,7 @@ local UNDO_POINT_COMMANDS = {
+   fx_move = true,
+   fx_navigate_preset = true,
+   fx_rename = true,
++  fx_set_named_config = true,
+   fx_set_param = true,
+   fx_set_param_by_name = true,
+   fx_set_preset = true,
+@@ -5785,6 +5874,7 @@ local UNDO_POINT_COMMANDS = {
+   track_rename = true,
+   track_set_color = true,
+   track_set_folder = true,
++  track_arm_midi_keyboard = true,
+   track_set_input = true,
+   track_set_mute = true,
+   track_set_pan = true,
+@@ -6002,6 +6092,7 @@ local function process_command()
+       "ReaperMCP: '%s' left %d UI refresh hold(s) and %d undo block(s) open; closed them.\n",
+       tostring(cmd.command), unwound.ui, unwound.undo))
+     reaper.UpdateArrange()
++    reaper.TrackList_AdjustWindows(false)  -- added (groovaloo): force REAPER to redraw, or MIDI notes away from position 0 stay silent/invisible (see NOTES.md)
+   end
+ 
+   -- A command inside an undo group keeps the group alive, and its undo
+diff --git a/tests/test_lua_master_guard.py b/tests/test_lua_master_guard.py
+index 9e2e82e..d8d8e17 100644
+--- a/tests/test_lua_master_guard.py
++++ b/tests/test_lua_master_guard.py
+@@ -25,6 +25,7 @@ DESTRUCTIVE_HANDLERS = [
+     "track_unfreeze",
+     "track_set_folder",
+     "track_set_input",
++    "track_arm_midi_keyboard",
+     "track_set_record_arm",
+     "track_set_state_chunk",
+ ]
